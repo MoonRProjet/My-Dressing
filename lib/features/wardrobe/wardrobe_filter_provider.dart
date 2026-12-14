@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth_provider.dart';
+import 'categories_provider.dart';
+import 'clothing_attributes.dart';
 import 'clothing_item.dart';
 import 'color_family.dart';
 import 'wardrobe_provider.dart';
@@ -8,63 +11,103 @@ import 'wardrobe_provider.dart';
 // Dans une section : "ou" (Hauts ou Bas). Entre sections : "et".
 class WardrobeFilters {
   final Set<String> categories;
+  final Set<String> types; // sous-catégories
   final Set<ColorFamily> colorFamilies;
+  final Set<WeatherType> weathers;
+  final Set<Warmth> warmths;
+  final Set<Occasion> occasions;
   final bool onlyFavorites;
+  final bool onlyIncomplete;
 
   const WardrobeFilters({
     this.categories = const {},
+    this.types = const {},
     this.colorFamilies = const {},
+    this.weathers = const {},
+    this.warmths = const {},
+    this.occasions = const {},
     this.onlyFavorites = false,
+    this.onlyIncomplete = false,
   });
 
   int get activeCount =>
-      categories.length + colorFamilies.length + (onlyFavorites ? 1 : 0);
+      categories.length +
+      types.length +
+      colorFamilies.length +
+      weathers.length +
+      warmths.length +
+      occasions.length +
+      (onlyFavorites ? 1 : 0) +
+      (onlyIncomplete ? 1 : 0);
 
   bool get isActive => activeCount > 0;
 
-  // Un vêtement passe si chaque section active l'accepte
+  // Un vêtement passe si chaque section active l'accepte.
+  // Filtres stricts : un vêtement dont l'information n'est pas renseignée
+  // ne passe pas dès que le filtre correspondant est actif.
   bool matches(ClothingItem item) {
+    final family = item.colorFamily;
+
     final matchesCategory =
         categories.isEmpty || categories.contains(item.category);
-    final family = item.colorFamily;
+    final matchesType =
+        types.isEmpty || (item.type != null && types.contains(item.type));
     final matchesColor =
         colorFamilies.isEmpty ||
         (family != null && colorFamilies.contains(family));
+    final matchesWeather =
+        weathers.isEmpty || item.weathers.any(weathers.contains);
+    final matchesWarmth =
+        warmths.isEmpty ||
+        (item.warmth != null && warmths.contains(item.warmth));
+    final matchesOccasion =
+        occasions.isEmpty || item.occasions.any(occasions.contains);
     final matchesFavorite = !onlyFavorites || item.isFavorite;
-    return matchesCategory && matchesColor && matchesFavorite;
+    final matchesIncomplete = !onlyIncomplete || item.isIncomplete;
+
+    return matchesCategory &&
+        matchesType &&
+        matchesColor &&
+        matchesWeather &&
+        matchesWarmth &&
+        matchesOccasion &&
+        matchesFavorite &&
+        matchesIncomplete;
   }
 
   // Copie avec quelques champs modifiés (l'objet lui-même ne change jamais)
   WardrobeFilters copyWith({
     Set<String>? categories,
+    Set<String>? types,
     Set<ColorFamily>? colorFamilies,
+    Set<WeatherType>? weathers,
+    Set<Warmth>? warmths,
+    Set<Occasion>? occasions,
     bool? onlyFavorites,
+    bool? onlyIncomplete,
   }) {
     return WardrobeFilters(
       categories: categories ?? this.categories,
+      types: types ?? this.types,
       colorFamilies: colorFamilies ?? this.colorFamilies,
+      weathers: weathers ?? this.weathers,
+      warmths: warmths ?? this.warmths,
+      occasions: occasions ?? this.occasions,
       onlyFavorites: onlyFavorites ?? this.onlyFavorites,
+      onlyIncomplete: onlyIncomplete ?? this.onlyIncomplete,
     );
   }
 }
 
 class FiltersNotifier extends Notifier<WardrobeFilters> {
   @override
-  WardrobeFilters build() => const WardrobeFilters();
+  WardrobeFilters build() {
+    // Réinitialise les filtres automatiquement au changement de compte
+    ref.watch(authStateProvider.select((s) => s.value?.uid));
+    return const WardrobeFilters();
+  }
 
   void apply(WardrobeFilters filters) => state = filters;
-
-  void removeCategory(String category) {
-    state = state.copyWith(categories: {...state.categories}..remove(category));
-  }
-
-  void removeColorFamily(ColorFamily family) {
-    state = state.copyWith(
-      colorFamilies: {...state.colorFamilies}..remove(family),
-    );
-  }
-
-  void clearFavorites() => state = state.copyWith(onlyFavorites: false);
 }
 
 final filtersProvider = NotifierProvider<FiltersNotifier, WardrobeFilters>(
@@ -85,7 +128,10 @@ enum WardrobeSort {
 // Garde le tri choisi. Par défaut : les plus récents d'abord.
 class SortNotifier extends Notifier<WardrobeSort> {
   @override
-  WardrobeSort build() => WardrobeSort.newest;
+  WardrobeSort build() {
+    ref.watch(authStateProvider.select((s) => s.value?.uid));
+    return WardrobeSort.newest;
+  }
 
   void select(WardrobeSort sort) => state = sort;
 }
@@ -113,15 +159,26 @@ int _compareColors(ClothingItem a, ClothingItem b) {
   return shadeA.name.compareTo(shadeB.name);
 }
 
-int _compareItems(WardrobeSort sort, ClothingItem a, ClothingItem b) {
+int _categoryIndex(String category, List<String> categoryOrder) {
+  final index = categoryOrder.indexOf(category);
+  // Une catégorie absente de la liste connue est placée en fin de tri
+  return index == -1 ? categoryOrder.length : index;
+}
+
+int _compareItems(
+  WardrobeSort sort,
+  ClothingItem a,
+  ClothingItem b,
+  List<String> categoryOrder,
+) {
   final result = switch (sort) {
     WardrobeSort.newest => _compareDates(b, a),
     WardrobeSort.oldest => _compareDates(a, b),
-    // Ordre de la liste wardrobeCategories (Hauts, Bas, ...)
-    WardrobeSort.category =>
-      wardrobeCategories
-          .indexOf(a.category)
-          .compareTo(wardrobeCategories.indexOf(b.category)),
+    // Ordre d'affichage des catégories (Hauts, Bas, ...)
+    WardrobeSort.category => _categoryIndex(
+      a.category,
+      categoryOrder,
+    ).compareTo(_categoryIndex(b.category, categoryOrder)),
     WardrobeSort.color => _compareColors(a, b),
   };
   if (result != 0) return result;
@@ -136,11 +193,12 @@ final filteredWardrobeProvider = Provider<AsyncValue<List<ClothingItem>>>((
 ) {
   final filters = ref.watch(filtersProvider);
   final sort = ref.watch(sortProvider);
+  final categoryOrder = ref.watch(categoriesProvider).categories;
   final wardrobe = ref.watch(wardrobeStreamProvider);
 
   return wardrobe.whenData((items) {
     final filtered = items.where(filters.matches).toList();
-    filtered.sort((a, b) => _compareItems(sort, a, b));
+    filtered.sort((a, b) => _compareItems(sort, a, b, categoryOrder));
     return filtered;
   });
 });

@@ -78,7 +78,10 @@ class ClothingDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
             _InfoRow(label: 'Catégorie', value: item.category),
-            _InfoRow(label: 'Type', value: item.type ?? 'Non renseigné'),
+            _InfoRow(
+              label: 'Sous-catégorie',
+              value: item.type ?? 'Non renseignée',
+            ),
             // Couleur principale : la teinte exacte et son nom (ex: Bleu marine)
             _InfoRow(
               label: 'Couleur principale',
@@ -89,6 +92,20 @@ class ClothingDetailScreen extends ConsumerWidget {
             _InfoRow(
               label: 'Famille',
               value: item.colorFamily?.label ?? 'Non détectée',
+            ),
+            _InfoRow(
+              label: 'Température',
+              value: item.warmth?.label ?? 'Non renseignée',
+            ),
+            _ChipsRow(
+              label: 'Météo',
+              emptyText: 'Non renseignée',
+              chips: [for (final w in item.weathers) (w.icon, w.label)],
+            ),
+            _ChipsRow(
+              label: 'Occasions',
+              emptyText: 'Non renseignées',
+              chips: [for (final o in item.occasions) (o.icon, o.label)],
             ),
           ],
         ),
@@ -119,6 +136,48 @@ class _InfoRow extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+}
+
+// Ligne avec une série de petites puces (icône, texte)
+class _ChipsRow extends StatelessWidget {
+  final String label;
+  final String emptyText;
+  final List<(IconData, String)> chips;
+
+  const _ChipsRow({
+    required this.label,
+    required this.emptyText,
+    required this.chips,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$label :', style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          if (chips.isEmpty)
+            Text(emptyText)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final (icon, text) in chips)
+                  Chip(
+                    avatar: Icon(icon, size: 16),
+                    label: Text(text),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
         ],
       ),
     );

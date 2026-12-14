@@ -13,6 +13,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordController = TextEditingController();
   bool _isLogin =
       true; // Bascule entre l'interface de connexion et d'inscription
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -30,6 +31,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    setState(() => _isLoading = true);
     try {
       if (_isLogin) {
         await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -47,6 +49,8 @@ class _AuthScreenState extends State<AuthScreen> {
       _showError(e.message ?? e.code);
     } catch (e) {
       _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -72,11 +76,19 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: _submit,
-              child: Text(_isLogin ? 'Se connecter' : 'Créer un compte'),
+              onPressed: _isLoading ? null : _submit,
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(_isLogin ? 'Se connecter' : 'Créer un compte'),
             ),
             TextButton(
-              onPressed: () => setState(() => _isLogin = !_isLogin),
+              onPressed: _isLoading
+                  ? null
+                  : () => setState(() => _isLogin = !_isLogin),
               child: Text(
                 _isLogin
                     ? 'Pas encore de compte ? Inscription'

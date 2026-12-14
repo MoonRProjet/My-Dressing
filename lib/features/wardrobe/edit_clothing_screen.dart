@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'clothing_form.dart';
 import 'clothing_item.dart';
 import 'wardrobe_controller.dart';
 
@@ -16,24 +17,14 @@ class EditClothingScreen extends ConsumerStatefulWidget {
 }
 
 class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
-  late String _category;
-  late final TextEditingController _typeController;
+  late ClothingFormData _form;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    // Si la catégorie n'est plus dans la liste, on retombe sur "Autre"
-    _category = wardrobeCategories.contains(widget.item.category)
-        ? widget.item.category
-        : 'Autre';
-    _typeController = TextEditingController(text: widget.item.type ?? '');
-  }
-
-  @override
-  void dispose() {
-    _typeController.dispose();
-    super.dispose();
+    // Le formulaire démarre avec les valeurs actuelles du vêtement
+    _form = ClothingFormData.fromItem(widget.item);
   }
 
   Future<void> _save() async {
@@ -44,8 +35,11 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
           .read(wardrobeControllerProvider)
           .updateClothingItem(
             widget.item,
-            category: _category,
-            type: _typeController.text,
+            category: _form.category,
+            type: _form.type,
+            weathers: _form.weathers,
+            warmth: _form.warmth,
+            occasions: _form.occasions,
           );
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -80,25 +74,9 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              items: wardrobeCategories
-                  .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
-                  .toList(),
-              onChanged: (val) => setState(() => _category = val!),
-              decoration: const InputDecoration(
-                labelText: 'Catégorie',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _typeController,
-              decoration: const InputDecoration(
-                labelText: 'Type (ex: T-shirt, Jean)',
-                border: OutlineInputBorder(),
-              ),
+            ClothingForm(
+              data: _form,
+              onChanged: (form) => setState(() => _form = form),
             ),
             const SizedBox(height: 32),
             ElevatedButton(

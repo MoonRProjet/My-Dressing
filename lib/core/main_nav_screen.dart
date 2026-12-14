@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/profile/profile_screen.dart';
 import '../features/wardrobe/wardrobe_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
     const WardrobeScreen(),
     const Center(child: Text('Onglet : Mes Tenues')),
     const Center(child: Text('Onglet : Shopping')),
-    const Center(child: Text('Onglet : Profil')),
+    const ProfileScreen(),
   ];
 
   @override

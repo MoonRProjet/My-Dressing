@@ -1,26 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/painting.dart';
 
+import 'clothing_attributes.dart';
 import 'color_family.dart';
-
-// Catégories de vêtements, partagées par l'ajout, la modification et les filtres
-const wardrobeCategories = [
-  'Hauts',
-  'Bas',
-  'Chaussures',
-  'Accessoires',
-  'Autre',
-];
 
 class ClothingItem {
   final String id;
   final String imageUrl;
-  final String category; // Ex: Haut, Bas, Chaussures
-  final String? type; // Ex: T-shirt, Jean
+  final String category; // Catégorie mère. Ex: Hauts, Bas, Chaussures
+  final String? type; // Sous-catégorie. Ex: T-shirt, Jean
   final bool isFavorite;
   final DateTime? createdAt; // null pour les vêtements ajoutés avant ce champ
   final int?
   dominantColor; // Couleur détectée, au format ARGB. null si inconnue
+  final Set<WeatherType> weathers; // vide = non renseigné
+  final Warmth? warmth; // null = non renseigné
+  final Set<Occasion> occasions; // vide = non renseigné
 
   ClothingItem({
     required this.id,
@@ -30,6 +25,9 @@ class ClothingItem {
     this.isFavorite = false,
     this.createdAt,
     this.dominantColor,
+    this.weathers = const {},
+    this.warmth,
+    this.occasions = const {},
   });
 
   // Couleur principale exacte, pour les pastilles
@@ -44,6 +42,10 @@ class ClothingItem {
   // Famille pour les filtres (ex: "Bleu"). Calculée, jamais stockée.
   ColorFamily? get colorFamily => colorShade?.family;
 
+  // Vrai s'il manque au moins un attribut (météo, température ou occasion)
+  bool get isIncomplete =>
+      weathers.isEmpty || warmth == null || occasions.isEmpty;
+
   // Convertit l'objet en format compatible avec la base de données Firestore
   Map<String, dynamic> toMap() {
     final created = createdAt;
@@ -55,10 +57,14 @@ class ClothingItem {
       'isFavorite': isFavorite,
       'createdAt': created != null ? Timestamp.fromDate(created) : null,
       'dominantColor': dominantColor,
+      'weathers': enumNames(weathers),
+      'warmth': warmth?.name,
+      'occasions': enumNames(occasions),
     };
   }
 
-  // Reconstruit un objet à partir des données de Firestore
+  // Reconstruit un objet à partir des données de Firestore.
+  // Les anciens documents n'ont pas les nouveaux champs : valeurs neutres.
   factory ClothingItem.fromMap(Map<String, dynamic> map, String documentId) {
     return ClothingItem(
       id: documentId,
@@ -68,6 +74,9 @@ class ClothingItem {
       isFavorite: map['isFavorite'] ?? false,
       createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
       dominantColor: map['dominantColor'],
+      weathers: parseEnumSet(map['weathers'], WeatherType.values),
+      warmth: parseWarmth(map['warmth']),
+      occasions: parseEnumSet(map['occasions'], Occasion.values),
     );
   }
 }

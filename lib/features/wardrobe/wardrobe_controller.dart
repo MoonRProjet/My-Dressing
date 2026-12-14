@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'clothing_attributes.dart';
 import 'clothing_item.dart';
 import 'color_detector.dart';
 
@@ -40,7 +41,10 @@ class WardrobeController {
   Future<void> addClothingItem({
     required File imageFile,
     required String category,
-    required String type,
+    String? type,
+    Set<WeatherType> weathers = const {},
+    Warmth? warmth,
+    Set<Occasion> occasions = const {},
     DetectedColor? detectedColor,
   }) async {
     // Génération de la référence Firestore pour obtenir un ID unique
@@ -55,25 +59,34 @@ class WardrobeController {
       id: itemId,
       imageUrl: localImagePath,
       category: category,
-      type: type.trim().isNotEmpty ? type.trim() : null,
+      type: type,
       createdAt: DateTime.now(),
       // Seule la couleur exacte est stockée, la famille s'en déduit
       dominantColor: detectedColor?.color.toARGB32(),
+      weathers: weathers,
+      warmth: warmth,
+      occasions: occasions,
     );
 
     // 3. Envoi des métadonnées vers Firestore
     await docRef.set(newItem.toMap());
   }
 
-  // Modifie la catégorie et le type d'un vêtement existant
+  // Modifie les informations d'un vêtement existant
   Future<void> updateClothingItem(
     ClothingItem item, {
     required String category,
-    required String type,
+    String? type,
+    Set<WeatherType> weathers = const {},
+    Warmth? warmth,
+    Set<Occasion> occasions = const {},
   }) async {
     await _wardrobeCollection().doc(item.id).update({
       'category': category,
-      'type': type.trim().isNotEmpty ? type.trim() : null,
+      'type': type,
+      'weathers': enumNames(weathers),
+      'warmth': warmth?.name,
+      'occasions': enumNames(occasions),
     });
   }
 

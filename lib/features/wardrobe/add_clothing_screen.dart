@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'clothing_item.dart';
+import 'categories_provider.dart';
+import 'clothing_form.dart';
 import 'color_detector.dart';
 import 'color_dot.dart';
 import 'wardrobe_controller.dart';
@@ -18,19 +19,16 @@ class AddClothingScreen extends ConsumerStatefulWidget {
 
 class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
   File? _selectedImage;
-  String _selectedCategory = wardrobeCategories.first;
-  final _typeController = TextEditingController();
   bool _isLoading = false;
+
+  // Catégorie, sous-catégorie, météo, chaleur, occasions
+  ClothingFormData _form = ClothingFormData(
+    category: defaultCategoryTree.keys.first,
+  );
 
   // Détection automatique de la couleur : résultat et analyse en cours
   DetectedColor? _detected;
   bool _isDetecting = false;
-
-  @override
-  void dispose() {
-    _typeController.dispose();
-    super.dispose();
-  }
 
   Future<void> _pickImage(ImageSource source) async {
     final picker = ImagePicker();
@@ -72,8 +70,11 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
           .read(wardrobeControllerProvider)
           .addClothingItem(
             imageFile: _selectedImage!,
-            category: _selectedCategory,
-            type: _typeController.text,
+            category: _form.category,
+            type: _form.type,
+            weathers: _form.weathers,
+            warmth: _form.warmth,
+            occasions: _form.occasions,
             detectedColor: _detected,
           );
 
@@ -107,7 +108,7 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
                 children: [
                   CircularProgressIndicator(),
                   SizedBox(height: 16),
-                  Text('Envoi de la photo et des données...'),
+                  Text('Enregistrement du vêtement...'),
                 ],
               ),
             )
@@ -165,39 +166,20 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
                       isDetecting: _isDetecting,
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedCategory,
-                    items: wardrobeCategories
-                        .map(
-                          (cat) =>
-                              DropdownMenuItem(value: cat, child: Text(cat)),
-                        )
-                        .toList(),
-                    onChanged: (val) =>
-                        setState(() => _selectedCategory = val!),
-                    decoration: const InputDecoration(
-                      labelText: 'Catégorie',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _typeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Type (ex: T-shirt, Jean)',
-                      border: OutlineInputBorder(),
-                    ),
+                  ClothingForm(
+                    data: _form,
+                    onChanged: (form) => setState(() => _form = form),
                   ),
                   const SizedBox(height: 32),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    onPressed: _save,
-                    child: const Text(
-                      'Enregistrer',
-                      style: TextStyle(fontSize: 16),
+                    // Empêche d'enregistrer avant la fin de la détection de couleur
+                    onPressed: _isDetecting ? null : _save,
+                    child: Text(
+                      _isDetecting ? 'Analyse de la couleur...' : 'Enregistrer',
+                      style: const TextStyle(fontSize: 16),
                     ),
                   ),
                 ],
