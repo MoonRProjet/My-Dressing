@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/outfits/outfits_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/wardrobe/wardrobe_screen.dart';
 
@@ -16,7 +17,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
   // Liste des écrans temporaires
   final List<Widget> _screens = [
     const WardrobeScreen(),
-    const Center(child: Text('Onglet : Mes Tenues')),
+    const OutfitsScreen(),
     const Center(child: Text('Onglet : Shopping')),
     const ProfileScreen(),
   ];
